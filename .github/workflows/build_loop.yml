@@ -267,19 +267,38 @@ jobs:
           git apply ./patches/* --allow-empty -v --whitespace=fix
           fi
 
+          # NOTE: Do NOT use ngrok, localtunnel, or other temporary tunnel URLs as patch sources.
+          # These URLs (e.g. *.ngrok.app, *.ngrok.io) are ephemeral and will go offline without
+          # warning, breaking your build. Always use stable URLs such as:
+          #   - A permanent GitHub commit or pull request URL (recommended)
+          #   - A file stored in this repository's patches/ directory
+
+          # Helper function: fetch a patch from a URL and apply it, skipping if the server is unreachable.
+          # Usage: apply_patch_from_url <url> [--directory=<submodule>]
+          apply_patch_from_url() {
+            local url="$1"
+            shift
+            local patch_content
+            if ! patch_content=$(curl --fail --silent --max-time 30 "$url"); then
+              echo "WARNING: Could not fetch patch from $url (server may be offline or URL invalid). Skipping."
+              return 0
+            fi
+            echo "$patch_content" | git apply "$@" --allow-empty -v --whitespace=fix
+          }
+
           # Submodule Loop patches:
           # Template for customizing submodule Loop (changes Loop app name to "CustomLoop")
           # Remove the "#" sign from the beginning of the line below to activate:
-          #curl https://github.com/loopnlearn/Loop/commit/d206432b024279ef710df462b20bd464cd9682d4.patch | git apply --directory=Loop -v --whitespace=fix
+          #apply_patch_from_url https://github.com/loopnlearn/Loop/commit/d206432b024279ef710df462b20bd464cd9682d4.patch --directory=Loop
 
           # Submodule LoopKit patches:
-          # General template for customizing submodule LoopKit 
+          # General template for customizing submodule LoopKit
           # Copy url from a GitHub commit or pull request and insert below, and remove the "#" sign from the beginning of the line to activate:
-          #curl url_to_github_commit.patch | git apply --directory=LoopKit -v --whitespace=fix
+          #apply_patch_from_url https://url_to_github_commit.patch --directory=LoopKit
 
           # Submodule xxxxx patches:
 
-          # Add patches for customization of additional submodules by following the templates above, 
+          # Add patches for customization of additional submodules by following the templates above,
           # and make sure to specify the submodule by setting "--directory=(submodule_name)".
           # Several patches may be added per submodule.
           # Adding comments (#) may be useful to easily tell the individual patches apart.
